@@ -123,3 +123,31 @@ describe('HTTP boundary', () => {
     expect(foreign.statusCode).toBe(404);
   });
 });
+
+it('blocks cross-origin reads before issuing a session', async () => {
+  const result = await app.inject({
+    url: '/api/state',
+    headers: { 'sec-fetch-site': 'same-site' },
+  });
+  expect(result.statusCode).toBe(403);
+  expect(result.headers['set-cookie']).toBeUndefined();
+});
+
+it('rejects two session cookies on a write', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/samples',
+    headers: { cookie: `${cookie}; ${cookie}` },
+    payload: { kind: 'clean' },
+  });
+  expect(response.statusCode).toBe(401);
+});
+it('accepts CSV only at the upload route', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/samples',
+    headers: { cookie, 'content-type': 'text/csv' },
+    payload: cleanCsv,
+  });
+  expect(response.statusCode).toBe(415);
+});
